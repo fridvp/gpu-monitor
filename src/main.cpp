@@ -8,6 +8,9 @@
 #include "imgui_impl_opengl3.h"
 #include "implot.h"
 
+#include "IGpuMonitor.h"
+
+
 static void glfwErrorCallback(int error, const char* description) {
     std::fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
