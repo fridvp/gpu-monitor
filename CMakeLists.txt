@@ -66,6 +66,8 @@ target_link_libraries(imgui_implot PUBLIC
 # --- Основной исполняемый файл ---
 add_executable(${PROJECT_NAME}
     src/main.cpp
+    src/DynamicLibrary.cpp
+    src/NvidiaMonitor.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE

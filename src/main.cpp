@@ -9,7 +9,7 @@
 #include "implot.h"
 
 #include "IGpuMonitor.h"
-
+#include "NvidiaMonitor.h"
 
 static void glfwErrorCallback(int error, const char* description) {
     std::fprintf(stderr, "GLFW Error %d: %s\n", error, description);
@@ -54,7 +54,17 @@ int main() {
         xs[i] = static_cast<float>(i);
         ys[i] = 50.0f + 25.0f * std::sin(i * 0.15f);
     }
+    NvidiaMonitor nv(0);
+    if (nv.init()) {
+        auto info = nv.getDeviceInfo();
+        std::printf("Detected: %s (Driver %s)\n", info.name.c_str(), info.driverVersion.c_str());
 
+        GpuMetrics m{};
+        if (nv.pollMetrics(m)) {
+            std::printf("GPU: %.0f%% | Temp: %.0fC | VRAM: %llu/%llu MB | Power: %.1fW | Energy: %.1fJ\n",
+                        m.gpuUtilPercent, m.tempCoreC, m.vramUsedMB, m.vramTotalMB, m.powerDrawW, m.totalEnergyJ);
+        }
+    }
     // Main cycle
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
