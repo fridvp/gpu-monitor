@@ -10,7 +10,7 @@
 
 #include "IGpuMonitor.h"
 #include "NvidiaMonitor.h"
-
+#include "TelemetryCollector.h"
 static void glfwErrorCallback(int error, const char* description) {
     std::fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
@@ -54,17 +54,13 @@ int main() {
         xs[i] = static_cast<float>(i);
         ys[i] = 50.0f + 25.0f * std::sin(i * 0.15f);
     }
-    NvidiaMonitor nv(0);
-    if (nv.init()) {
-        auto info = nv.getDeviceInfo();
-        std::printf("Detected: %s (Driver %s)\n", info.name.c_str(), info.driverVersion.c_str());
-
-        GpuMetrics m{};
-        if (nv.pollMetrics(m)) {
-            std::printf("GPU: %.0f%% | Temp: %.0fC | VRAM: %llu/%llu MB | Power: %.1fW | Energy: %.1fJ\n",
-                        m.gpuUtilPercent, m.tempCoreC, m.vramUsedMB, m.vramTotalMB, m.powerDrawW, m.totalEnergyJ);
-        }
+    TelemetryCollector collector(300); // Store last 300 samples
+    auto nv = std::make_unique<NvidiaMonitor>(0);
+    if (nv->init()) {
+        collector.addMonitor(std::move(nv));
     }
+    collector.setPollingIntervalMs(250);
+    collector.start();
     // Main cycle
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -79,7 +75,11 @@ int main() {
         ImGui::Begin("GPU Telemetry Monitor", nullptr,
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
 
-        ImGui::Text("Step 0 OK | UI FPS: %.1f (%.2f ms/frame)", io.Framerate, 1000.0f / io.Framerate);
+        if (auto latest = collector.getLatest(0)) {
+            ImGui::Text("GPU: %.0f%% | Temp: %.0f C | VRAM: %lu / %lu MB | Power: %.1f W",
+                        latest->gpuUtilPercent, latest->tempCoreC,
+                        latest->vramUsedMB, latest->vramTotalMB, latest->powerDrawW);
+        }
         ImGui::Separator();
 
         if (ImPlot::BeginPlot("Test Signal (ImPlot Check)", ImVec2(-1, 300))) {

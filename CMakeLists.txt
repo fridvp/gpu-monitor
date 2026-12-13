@@ -68,6 +68,7 @@ add_executable(${PROJECT_NAME}
     src/main.cpp
     src/DynamicLibrary.cpp
     src/NvidiaMonitor.cpp
+    src/TelemetryCollector.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
