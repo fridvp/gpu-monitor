@@ -16,6 +16,14 @@ void TelemetryCollector::addMonitor(std::unique_ptr<IGpuMonitor> monitor) {
     m_buffers.push_back(std::make_unique<RingBuffer<GpuMetrics>>(m_historyCapacity));
 }
 
+void TelemetryCollector::setProfiler(ProcessProfiler* profiler) {
+    m_profiler = profiler;
+}
+
+void TelemetryCollector::setProfiledGpuIndex(size_t gpuIdx) {
+    m_profiledGpuIdx.store(gpuIdx);
+}
+
 void TelemetryCollector::start() {
     if (m_worker.joinable()) return;
     m_worker = std::jthread([this](std::stop_token st) { workerLoop(st); });
@@ -58,9 +66,14 @@ void TelemetryCollector::workerLoop(std::stop_token stopToken) {
     GpuMetrics sample{};
 
     while (!stopToken.stop_requested()) {
+        const size_t targetGpu = m_profiledGpuIdx.load();
+
         for (size_t i = 0; i < m_monitors.size(); ++i) {
             if (m_monitors[i]->pollMetrics(sample)) {
                 m_buffers[i]->push(sample);
+                if (m_profiler && i == targetGpu) {
+                    m_profiler->update(sample);
+                }
             }
         }
 

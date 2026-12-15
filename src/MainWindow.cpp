@@ -1,10 +1,25 @@
 #include "MainWindow.h"
 
 #include <algorithm>
+#include <cctype>
 #include "imgui.h"
 #include "implot.h"
 
-void MainWindow::render(TelemetryCollector& collector, AppConfig& config) {
+namespace {
+    bool containsCaseInsensitive(const std::string& haystack, const std::string& needle) {
+        if (needle.empty()) return true;
+        auto it = std::search(
+            haystack.begin(), haystack.end(),
+                              needle.begin(), needle.end(),
+                              [](char a, char b) {
+                                  return std::tolower(static_cast<unsigned char>(a)) ==
+                                  std::tolower(static_cast<unsigned char>(b));
+                              });
+        return it != haystack.end();
+    }
+} // namespace
+
+void MainWindow::render(TelemetryCollector& collector, ProcessProfiler& profiler, AppConfig& config) {
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -23,11 +38,15 @@ void MainWindow::render(TelemetryCollector& collector, AppConfig& config) {
     if (config.selectedGpuIdx >= collector.getGpuCount()) {
         config.selectedGpuIdx = 0;
     }
+    collector.setProfiledGpuIndex(config.selectedGpuIdx);
 
     renderHeader(collector, config);
     ImGui::Separator();
 
     renderSettingsPanel(collector, config);
+    ImGui::Separator();
+
+    renderProfilerPanel(profiler);
     ImGui::Separator();
 
     // Fetch history snapshot once per frame
@@ -38,7 +57,7 @@ void MainWindow::render(TelemetryCollector& collector, AppConfig& config) {
         return;
     }
 
-    // Prepare contiguous float arrays for ImPlot (X-axis = relative seconds, e.g. -60s .. 0s)
+    // Prepare contiguous float arrays for ImPlot (X-axis = relative seconds)
     const size_t count = m_history.size();
     const uint64_t latestTs = m_history.back().timestampMs;
 
@@ -70,7 +89,6 @@ void MainWindow::render(TelemetryCollector& collector, AppConfig& config) {
 void MainWindow::renderHeader(TelemetryCollector& collector, AppConfig& config) {
     GpuDeviceInfo info = collector.getDeviceInfo(config.selectedGpuIdx);
 
-    // GPU selector (ready for multi-GPU setups)
     ImGui::SetNextItemWidth(320.0f);
     if (ImGui::BeginCombo("Active GPU", info.name.c_str())) {
         for (size_t i = 0; i < collector.getGpuCount(); ++i) {
@@ -110,6 +128,100 @@ void MainWindow::renderSettingsPanel(TelemetryCollector& collector, AppConfig& c
     ImGui::Checkbox("VRAM", &config.showVramChart);
 }
 
+void MainWindow::renderProfilerPanel(ProcessProfiler& profiler) {
+    if (!ImGui::CollapsingHeader("Application Profiler (Energy in Joules)", ImGuiTreeNodeFlags_DefaultOpen)) {
+        return;
+    }
+
+    ProfilingSession session = profiler.getSessionSummary();
+
+    // --- Mode 1: Launch & Profile ---
+    ImGui::SetNextItemWidth(280.0f);
+    ImGui::InputTextWithHint("##ExePath", "Executable path (e.g. glxgears or app.exe)", m_exePathBuf, sizeof(m_exePathBuf));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(160.0f);
+    ImGui::InputTextWithHint("##ExeArgs", "Arguments (optional)", m_exeArgsBuf, sizeof(m_exeArgsBuf));
+    ImGui::SameLine();
+    if (ImGui::Button("Launch & Profile")) {
+        if (profiler.launchAndProfile(m_exePathBuf, m_exeArgsBuf)) {
+            m_profilerError.clear();
+        } else {
+            m_profilerError = "Failed to launch executable.";
+        }
+    }
+
+    // --- Mode 2: Attach to running process ---
+    if (ImGui::Button("Refresh Processes") || m_runningProcs.empty()) {
+        m_runningProcs = ProcessProfiler::listRunningProcesses();
+        m_selectedProcIdx = -1;
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(140.0f);
+    ImGui::InputTextWithHint("##ProcFilter", "Filter...", m_procFilterBuf, sizeof(m_procFilterBuf));
+    ImGui::SameLine();
+
+    std::string preview = "Select running process...";
+    if (m_selectedProcIdx >= 0 && m_selectedProcIdx < static_cast<int>(m_runningProcs.size())) {
+        const auto& p = m_runningProcs[m_selectedProcIdx];
+        preview = p.processName + " (PID: " + std::to_string(p.pid) + ")";
+    }
+
+    ImGui::SetNextItemWidth(260.0f);
+    if (ImGui::BeginCombo("##ProcCombo", preview.c_str())) {
+        std::string filterStr(m_procFilterBuf);
+        for (int i = 0; i < static_cast<int>(m_runningProcs.size()); ++i) {
+            const auto& p = m_runningProcs[i];
+            if (!containsCaseInsensitive(p.processName, filterStr)) continue;
+
+            std::string label = p.processName + " (PID: " + std::to_string(p.pid) + ")##" + std::to_string(i);
+            bool isSelected = (m_selectedProcIdx == i);
+            if (ImGui::Selectable(label.c_str(), isSelected)) {
+                m_selectedProcIdx = i;
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Button("Attach & Profile")) {
+        if (m_selectedProcIdx >= 0 && m_selectedProcIdx < static_cast<int>(m_runningProcs.size())) {
+            const auto& p = m_runningProcs[m_selectedProcIdx];
+            if (profiler.attachToPid(p.pid, p.processName)) {
+                m_profilerError.clear();
+            } else {
+                m_profilerError = "Process is no longer running.";
+            }
+        }
+    }
+
+    if (session.isRunning) {
+        ImGui::SameLine();
+        if (ImGui::Button("Stop Profiling")) {
+            profiler.stopSession();
+        }
+    }
+
+    if (!m_profilerError.empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", m_profilerError.c_str());
+    }
+
+    // --- Session Summary ---
+    if (session.hasData) {
+        ImGui::Spacing();
+        const ImVec4 statusColor = session.isRunning ? ImVec4(0.3f, 1.0f, 0.4f, 1.0f) : ImVec4(0.8f, 0.8f, 0.3f, 1.0f);
+        ImGui::TextColored(statusColor, "[%s]", session.isRunning ? "PROFILING" : "FINISHED");
+        ImGui::SameLine();
+        ImGui::Text("Target: %s (PID %u) | Duration: %.1f s | Energy: %.2f J | Avg Power: %.1f W | Peak GPU: %.0f%% | Peak VRAM: %llu MB",
+                    session.processName.c_str(),
+                    session.targetPid,
+                    static_cast<double>(session.durationMs) / 1000.0,
+                    session.consumedEnergyJ,
+                    session.avgPowerW,
+                    session.peakGpuUtilPercent,
+                    static_cast<unsigned long long>(session.peakVramMB));
+    }
+}
+
 void MainWindow::renderLiveSummary(const GpuMetrics& latest) {
     if (ImGui::BeginTable("LiveMetricsTable", 4, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchSame)) {
         ImGui::TableNextRow();
@@ -139,7 +251,7 @@ void MainWindow::renderLiveSummary(const GpuMetrics& latest) {
 void MainWindow::renderCharts(const AppConfig& config, const GpuMetrics& latest) {
     const int n = static_cast<int>(m_timeRelSec.size());
     const float xMin = std::min(-10.0f, m_timeRelSec.front());
-    const float plotHeight = 190.0f;
+    const float plotHeight = 180.0f;
 
     if (config.showUtilChart) {
         if (ImPlot::BeginPlot("GPU & Memory Utilization (%)", ImVec2(-1, plotHeight))) {

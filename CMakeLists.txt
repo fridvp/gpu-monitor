@@ -37,7 +37,7 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(glfw imgui implot)
 
-# --- Статическая библиотека ImGui + ImPlot ---
+# --- Static library for ImGui + ImPlot ---
 add_library(imgui_implot STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp
     ${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -63,12 +63,13 @@ target_link_libraries(imgui_implot PUBLIC
     OpenGL::GL
 )
 
-# --- Основной исполняемый файл ---
+# --- Main executable ---
 add_executable(${PROJECT_NAME}
     src/main.cpp
     src/DynamicLibrary.cpp
     src/NvidiaMonitor.cpp
     src/TelemetryCollector.cpp
+    src/ProcessProfiler.cpp
     src/MainWindow.cpp
 )
 
@@ -78,7 +79,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     ${CMAKE_DL_LIBS}
 )
 
-# Полезные предупреждения компилятора
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4)
 else()

@@ -11,6 +11,7 @@
 
 #include "GpuData.h"
 #include "IGpuMonitor.h"
+#include "ProcessProfiler.h"
 #include "RingBuffer.h"
 
 class TelemetryCollector {
@@ -20,6 +21,10 @@ public:
 
     // Register a monitor before calling start()
     void addMonitor(std::unique_ptr<IGpuMonitor> monitor);
+
+    // Attach optional process profiler for energy accumulation
+    void setProfiler(ProcessProfiler* profiler);
+    void setProfiledGpuIndex(size_t gpuIdx);
 
     void start();
     void stop();
@@ -39,6 +44,9 @@ private:
     size_t m_historyCapacity;
     std::vector<std::unique_ptr<IGpuMonitor>> m_monitors;
     std::vector<std::unique_ptr<RingBuffer<GpuMetrics>>> m_buffers;
+
+    ProcessProfiler* m_profiler = nullptr;
+    std::atomic<size_t> m_profiledGpuIdx{0};
 
     std::jthread m_worker;
     std::atomic<uint32_t> m_intervalMs{500};

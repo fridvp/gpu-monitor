@@ -10,6 +10,7 @@
 #include "AppConfig.h"
 #include "MainWindow.h"
 #include "NvidiaMonitor.h"
+#include "ProcessProfiler.h"
 #include "TelemetryCollector.h"
 
 static void glfwErrorCallback(int error, const char* description) {
@@ -28,7 +29,7 @@ int main() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(1000, 750, "GPU Telemetry Monitor", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(1100, 820, "GPU Telemetry Monitor", nullptr, nullptr);
     if (!window) {
         glfwTerminate();
         return 1;
@@ -49,15 +50,17 @@ int main() {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init(glslVersion);
 
-    // Initialize application state and telemetry collector
+    // Initialize application state, profiler, and telemetry collector
     AppConfig config;
     MainWindow mainWindow;
+    ProcessProfiler profiler;
 
-    TelemetryCollector collector(300); // Store last 300 samples
+    TelemetryCollector collector(300);
     auto nv = std::make_unique<NvidiaMonitor>(0);
     if (nv->init()) {
         collector.addMonitor(std::move(nv));
     }
+    collector.setProfiler(&profiler);
     collector.setPollingIntervalMs(config.pollingIntervalMs);
     collector.start();
 
@@ -69,7 +72,7 @@ int main() {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        mainWindow.render(collector, config);
+        mainWindow.render(collector, profiler, config);
 
         // Render
         ImGui::Render();
