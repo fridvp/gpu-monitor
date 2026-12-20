@@ -263,9 +263,13 @@ void MainWindow::renderCharts(const AppConfig& config, const GpuMetrics& latest)
     const float xMin = std::min(-10.0f, m_timeRelSec.front());
     const float plotHeight = 180.0f;
 
+    // Disable plot mouse interactions so zooming is locked and scroll wheel scrolls the parent window
+    const ImPlotFlags plotFlags = ImPlotFlags_NoInputs;
+    const ImPlotAxisFlags axisFlags = ImPlotAxisFlags_Lock;
+
     if (config.showUtilChart) {
-        if (ImPlot::BeginPlot("GPU & Memory Utilization (%)", ImVec2(-1, plotHeight))) {
-            ImPlot::SetupAxes("Time (s)", "%", ImPlotAxisFlags_None, ImPlotAxisFlags_Lock);
+        if (ImPlot::BeginPlot("GPU & Memory Utilization (%)", ImVec2(-1, plotHeight), plotFlags)) {
+            ImPlot::SetupAxes("Time (s)", "%", axisFlags, axisFlags);
             ImPlot::SetupAxisLimits(ImAxis_X1, xMin, 0.0f, ImGuiCond_Always);
             ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0f, 105.0f, ImGuiCond_Always);
             ImPlot::PlotLine("GPU Core", m_timeRelSec.data(), m_gpuUtil.data(), n);
@@ -275,32 +279,32 @@ void MainWindow::renderCharts(const AppConfig& config, const GpuMetrics& latest)
     }
 
     if (config.showTempChart) {
-        if (ImPlot::BeginPlot("Temperature (C)", ImVec2(-1, plotHeight))) {
-            ImPlot::SetupAxes("Time (s)", "C");
+        if (ImPlot::BeginPlot("Temperature (C)", ImVec2(-1, plotHeight), plotFlags)) {
+            ImPlot::SetupAxes("Time (s)", "C", axisFlags, axisFlags);
             ImPlot::SetupAxisLimits(ImAxis_X1, xMin, 0.0f, ImGuiCond_Always);
-            ImPlot::SetupAxisLimits(ImAxis_Y1, 20.0f, 100.0f, ImGuiCond_Once);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 20.0f, 100.0f, ImGuiCond_Always);
             ImPlot::PlotLine("Core Temp", m_timeRelSec.data(), m_tempCore.data(), n);
             ImPlot::EndPlot();
         }
     }
 
     if (config.showPowerChart) {
-        if (ImPlot::BeginPlot("Power Draw (W)", ImVec2(-1, plotHeight))) {
-            ImPlot::SetupAxes("Time (s)", "Watts");
+        if (ImPlot::BeginPlot("Power Draw (W)", ImVec2(-1, plotHeight), plotFlags)) {
+            ImPlot::SetupAxes("Time (s)", "Watts", axisFlags, axisFlags);
             ImPlot::SetupAxisLimits(ImAxis_X1, xMin, 0.0f, ImGuiCond_Always);
             const float yMax = (latest.powerLimitW > 10.0f) ? (latest.powerLimitW * 1.1f) : 350.0f;
-            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0f, yMax, ImGuiCond_Once);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0f, yMax, ImGuiCond_Always);
             ImPlot::PlotLine("Power (W)", m_timeRelSec.data(), m_powerDraw.data(), n);
             ImPlot::EndPlot();
         }
     }
 
     if (config.showVramChart) {
-        if (ImPlot::BeginPlot("VRAM Usage (MB)", ImVec2(-1, plotHeight))) {
-            ImPlot::SetupAxes("Time (s)", "MB");
+        if (ImPlot::BeginPlot("VRAM Usage (MB)", ImVec2(-1, plotHeight), plotFlags)) {
+            ImPlot::SetupAxes("Time (s)", "MB", axisFlags, axisFlags);
             ImPlot::SetupAxisLimits(ImAxis_X1, xMin, 0.0f, ImGuiCond_Always);
             const float vramMax = (latest.vramTotalMB > 0) ? static_cast<float>(latest.vramTotalMB) : 16384.0f;
-            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0f, vramMax, ImGuiCond_Once);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0f, vramMax, ImGuiCond_Always);
             ImPlot::PlotLine("VRAM Used", m_timeRelSec.data(), m_vramUsed.data(), n);
             ImPlot::EndPlot();
         }
