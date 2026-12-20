@@ -71,6 +71,7 @@ add_executable(${PROJECT_NAME}
     src/TelemetryCollector.cpp
     src/ProcessProfiler.cpp
     src/MainWindow.cpp
+    src/OverlayWindow.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE

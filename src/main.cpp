@@ -10,6 +10,7 @@
 #include "AppConfig.h"
 #include "MainWindow.h"
 #include "NvidiaMonitor.h"
+#include "OverlayWindow.h"
 #include "ProcessProfiler.h"
 #include "TelemetryCollector.h"
 
@@ -50,9 +51,10 @@ int main() {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init(glslVersion);
 
-    // Initialize application state, profiler, and telemetry collector
+    // Initialize application state, profiler, overlay, and telemetry collector
     AppConfig config;
     MainWindow mainWindow;
+    OverlayWindow overlayWindow;
     ProcessProfiler profiler;
 
     TelemetryCollector collector(300);
@@ -68,13 +70,14 @@ int main() {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
+        // Render main window
+        glfwMakeContextCurrent(window);
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
         mainWindow.render(collector, profiler, config);
 
-        // Render
         ImGui::Render();
         int displayW, displayH;
         glfwGetFramebufferSize(window, &displayW, &displayH);
@@ -84,11 +87,16 @@ int main() {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(window);
+
+        // Render transparent always-on-top overlay (if enabled)
+        overlayWindow.update(collector, profiler, config);
     }
 
     // Cleanup
+    overlayWindow.destroy();
     collector.stop();
 
+    glfwMakeContextCurrent(window);
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImPlot::DestroyContext();

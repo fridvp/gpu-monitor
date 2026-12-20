@@ -12,4 +12,9 @@ struct AppConfig {
     bool showTempChart = true;
     bool showPowerChart = true;
     bool showVramChart = true;
+
+    // Desktop transparent overlay settings
+    bool overlayEnabled = false;
+    bool overlayClickThrough = false;
+    float overlayOpacity = 0.65f;
 };

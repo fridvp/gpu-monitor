@@ -112,20 +112,30 @@ void MainWindow::renderHeader(TelemetryCollector& collector, AppConfig& config) 
 
 void MainWindow::renderSettingsPanel(TelemetryCollector& collector, AppConfig& config) {
     int interval = static_cast<int>(config.pollingIntervalMs);
-    ImGui::SetNextItemWidth(200.0f);
-    if (ImGui::SliderInt("Polling Interval (ms)", &interval, 50, 2000)) {
+    ImGui::SetNextItemWidth(180.0f);
+    if (ImGui::SliderInt("Polling (ms)", &interval, 50, 2000)) {
         config.pollingIntervalMs = static_cast<uint32_t>(interval);
         collector.setPollingIntervalMs(config.pollingIntervalMs);
     }
 
-    ImGui::SameLine(0.0f, 20.0f);
-    ImGui::Checkbox("Utilization", &config.showUtilChart);
+    ImGui::SameLine(0.0f, 16.0f);
+    ImGui::Checkbox("Util", &config.showUtilChart);
     ImGui::SameLine();
-    ImGui::Checkbox("Temperature", &config.showTempChart);
+    ImGui::Checkbox("Temp", &config.showTempChart);
     ImGui::SameLine();
     ImGui::Checkbox("Power", &config.showPowerChart);
     ImGui::SameLine();
     ImGui::Checkbox("VRAM", &config.showVramChart);
+
+    // Overlay controls
+    ImGui::Checkbox("Enable Overlay HUD", &config.overlayEnabled);
+    if (config.overlayEnabled) {
+        ImGui::SameLine(0.0f, 16.0f);
+        ImGui::Checkbox("Click-Through", &config.overlayClickThrough);
+        ImGui::SameLine(0.0f, 16.0f);
+        ImGui::SetNextItemWidth(120.0f);
+        ImGui::SliderFloat("Opacity", &config.overlayOpacity, 0.15f, 1.0f, "%.2f");
+    }
 }
 
 void MainWindow::renderProfilerPanel(ProcessProfiler& profiler) {
