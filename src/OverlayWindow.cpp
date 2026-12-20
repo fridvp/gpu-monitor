@@ -37,6 +37,7 @@ bool OverlayWindow::create(const AppConfig& config) {
     glfwSetWindowAttrib(m_window, GLFW_FLOATING, GLFW_TRUE);
     glfwSetWindowPos(m_window, 24, 24);
     m_clickThrough = config.overlayClickThrough;
+    m_isDragging = false;
 
     glfwMakeContextCurrent(m_window);
     // VSync is already handled by the main window; disable here to avoid halving framerate
@@ -71,9 +72,38 @@ void OverlayWindow::destroy() {
 
     glfwDestroyWindow(m_window);
     m_window = nullptr;
+    m_isDragging = false;
 
     ImGui::SetCurrentContext(prevCtx);
     glfwMakeContextCurrent(prevWindow);
+}
+
+void OverlayWindow::handleDragging(const AppConfig& config) {
+    if (config.overlayClickThrough) {
+        m_isDragging = false;
+        return;
+    }
+
+    const bool leftPressed = (glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
+    if (leftPressed) {
+        double cursorX = 0.0, cursorY = 0.0;
+        glfwGetCursorPos(m_window, &cursorX, &cursorY);
+
+        if (!m_isDragging) {
+            // Start dragging from the grabbed point inside the overlay
+            m_isDragging = true;
+            m_dragOffsetX = cursorX;
+            m_dragOffsetY = cursorY;
+        } else {
+            int winX = 0, winY = 0;
+            glfwGetWindowPos(m_window, &winX, &winY);
+            const int newX = winX + static_cast<int>(cursorX - m_dragOffsetX);
+            const int newY = winY + static_cast<int>(cursorY - m_dragOffsetY);
+            glfwSetWindowPos(m_window, newX, newY);
+        }
+    } else {
+        m_isDragging = false;
+    }
 }
 
 void OverlayWindow::update(TelemetryCollector& collector, const ProcessProfiler& profiler, AppConfig& config) {
@@ -100,6 +130,8 @@ void OverlayWindow::update(TelemetryCollector& collector, const ProcessProfiler&
         m_clickThrough = config.overlayClickThrough;
         glfwSetWindowAttrib(m_window, GLFW_MOUSE_PASSTHROUGH, m_clickThrough ? GLFW_TRUE : GLFW_FALSE);
     }
+
+    handleDragging(config);
 
     GLFWwindow* prevWindow = glfwGetCurrentContext();
     ImGuiContext* prevCtx = ImGui::GetCurrentContext();
@@ -138,14 +170,6 @@ void OverlayWindow::renderContent(TelemetryCollector& collector, const ProcessPr
     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing;
 
     ImGui::Begin("##GpuOverlayHud", nullptr, flags);
-
-    // Allow dragging the borderless window when click-through is disabled
-    if (!config.overlayClickThrough && ImGui::IsWindowHovered() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
-        int winX = 0, winY = 0;
-        glfwGetWindowPos(m_window, &winX, &winY);
-        ImVec2 delta = io.MouseDelta;
-        glfwSetWindowPos(m_window, winX + static_cast<int>(delta.x), winY + static_cast<int>(delta.y));
-    }
 
     if (auto latest = collector.getLatest(config.selectedGpuIdx)) {
         GpuDeviceInfo info = collector.getDeviceInfo(config.selectedGpuIdx);
