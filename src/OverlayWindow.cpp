@@ -21,6 +21,7 @@ bool OverlayWindow::create(const AppConfig& config) {
     // Transparent, borderless, always-on-top overlay hints
     glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
     glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
+    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
     glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
     glfwWindowHint(GLFW_MOUSE_PASSTHROUGH, config.overlayClickThrough ? GLFW_TRUE : GLFW_FALSE);
@@ -31,6 +32,9 @@ bool OverlayWindow::create(const AppConfig& config) {
         return false;
     }
 
+    // Explicitly enforce borderless and always-on-top attributes after creation
+    glfwSetWindowAttrib(m_window, GLFW_DECORATED, GLFW_FALSE);
+    glfwSetWindowAttrib(m_window, GLFW_FLOATING, GLFW_TRUE);
     glfwSetWindowPos(m_window, 24, 24);
     m_clickThrough = config.overlayClickThrough;
 

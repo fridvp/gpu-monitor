@@ -20,6 +20,15 @@ static void glfwErrorCallback(int error, const char* description) {
 
 int main() {
     glfwSetErrorCallback(glfwErrorCallback);
+
+    #ifdef __linux__
+    // Wayland ignores GLFW_FLOATING (always-on-top) and window positioning for regular windows.
+    // Prefer X11/XWayland so the transparent borderless overlay works reliably.
+    if (glfwPlatformSupported(GLFW_PLATFORM_X11)) {
+        glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+    }
+    #endif
+
     if (!glfwInit()) {
         return 1;
     }
