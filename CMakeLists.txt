@@ -99,10 +99,17 @@ endif()
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4 /utf-8)
     target_compile_definitions(${PROJECT_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    # Hide console window on Windows while keeping standard main() entry point
+    target_link_options(${PROJECT_NAME} PRIVATE
+        $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup>
+    )
 else()
     target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
     if(ENABLE_ASAN)
         target_compile_options(${PROJECT_NAME} PRIVATE -fsanitize=address,leak,undefined -fno-omit-frame-pointer -g)
         target_link_options(${PROJECT_NAME} PRIVATE -fsanitize=address,leak,undefined)
+    elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
+        # Strip symbol table in Linux Release builds to reduce binary size
+        target_link_options(${PROJECT_NAME} PRIVATE -s)
     endif()
 endif()
