@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Optional sanitizer build for memory leak and UB detection (Linux GCC/Clang)
+option(ENABLE_ASAN "Enable AddressSanitizer and LeakSanitizer" OFF)
+
 include(FetchContent)
 
 # --- 1. GLFW ---
@@ -86,10 +89,20 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 
 if(WIN32)
     target_link_libraries(${PROJECT_NAME} PRIVATE dxgi)
+    # Prevent <windows.h> min/max macros from breaking std::min/std::max
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        NOMINMAX
+        WIN32_LEAN_AND_MEAN
+    )
 endif()
 
 if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /utf-8)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+    if(ENABLE_ASAN)
+        target_compile_options(${PROJECT_NAME} PRIVATE -fsanitize=address,leak,undefined -fno-omit-frame-pointer -g)
+        target_link_options(${PROJECT_NAME} PRIVATE -fsanitize=address,leak,undefined)
+    endif()
 endif()
