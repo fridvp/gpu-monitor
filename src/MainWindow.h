@@ -15,7 +15,7 @@ public:
 private:
     void renderHeader(TelemetryCollector& collector, AppConfig& config);
     void renderSettingsPanel(TelemetryCollector& collector, AppConfig& config);
-    void renderProfilerPanel(ProcessProfiler& profiler);
+    void renderProfilerPanel(TelemetryCollector& collector, ProcessProfiler& profiler, const AppConfig& config);
     void renderLiveSummary(const GpuMetrics& latest);
     void renderCharts(const AppConfig& config, const GpuMetrics& latest);
 
@@ -26,6 +26,7 @@ private:
     std::vector<ProcessGpuInfo> m_runningProcs;
     int m_selectedProcIdx = -1;
     std::string m_profilerError;
+    std::string m_exportStatus;
 
     // Reusable buffers to avoid per-frame heap allocations
     std::vector<GpuMetrics> m_history;

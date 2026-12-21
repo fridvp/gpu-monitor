@@ -73,6 +73,7 @@ add_executable(${PROJECT_NAME}
     src/GpuMonitorFactory.cpp
     src/TelemetryCollector.cpp
     src/ProcessProfiler.cpp
+    src/CsvExporter.cpp
     src/MainWindow.cpp
     src/OverlayWindow.cpp
 )

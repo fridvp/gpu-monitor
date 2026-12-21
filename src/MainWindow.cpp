@@ -5,6 +5,8 @@
 #include "imgui.h"
 #include "implot.h"
 
+#include "CsvExporter.h"
+
 namespace {
     bool containsCaseInsensitive(const std::string& haystack, const std::string& needle) {
         if (needle.empty()) return true;
@@ -46,7 +48,7 @@ void MainWindow::render(TelemetryCollector& collector, ProcessProfiler& profiler
     renderSettingsPanel(collector, config);
     ImGui::Separator();
 
-    renderProfilerPanel(profiler);
+    renderProfilerPanel(collector, profiler, config);
     ImGui::Separator();
 
     // Fetch history snapshot once per frame
@@ -127,6 +129,17 @@ void MainWindow::renderSettingsPanel(TelemetryCollector& collector, AppConfig& c
     ImGui::SameLine();
     ImGui::Checkbox("VRAM", &config.showVramChart);
 
+    ImGui::SameLine(0.0f, 20.0f);
+    if (ImGui::Button("Export History CSV")) {
+        std::string savedPath;
+        GpuDeviceInfo info = collector.getDeviceInfo(config.selectedGpuIdx);
+        if (CsvExporter::exportTelemetryHistory(info, m_history, savedPath)) {
+            m_exportStatus = "Saved history to: " + savedPath;
+        } else {
+            m_exportStatus = "Failed to export history CSV.";
+        }
+    }
+
     // Overlay controls
     ImGui::Checkbox("Enable Overlay HUD", &config.overlayEnabled);
     if (config.overlayEnabled) {
@@ -136,9 +149,14 @@ void MainWindow::renderSettingsPanel(TelemetryCollector& collector, AppConfig& c
         ImGui::SetNextItemWidth(120.0f);
         ImGui::SliderFloat("Opacity", &config.overlayOpacity, 0.15f, 1.0f, "%.2f");
     }
+
+    if (!m_exportStatus.empty()) {
+        ImGui::SameLine(0.0f, 16.0f);
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "%s", m_exportStatus.c_str());
+    }
 }
 
-void MainWindow::renderProfilerPanel(ProcessProfiler& profiler) {
+void MainWindow::renderProfilerPanel(TelemetryCollector& collector, ProcessProfiler& profiler, const AppConfig& config) {
     if (!ImGui::CollapsingHeader("Application Profiler (Energy in Joules)", ImGuiTreeNodeFlags_DefaultOpen)) {
         return;
     }
@@ -229,6 +247,17 @@ void MainWindow::renderProfilerPanel(ProcessProfiler& profiler) {
                     session.avgPowerW,
                     session.peakGpuUtilPercent,
                     static_cast<unsigned long long>(session.peakVramMB));
+
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Save Session CSV")) {
+            std::string savedPath;
+            GpuDeviceInfo info = collector.getDeviceInfo(config.selectedGpuIdx);
+            if (CsvExporter::exportProfilingSession(info, session, savedPath)) {
+                m_exportStatus = "Appended session to: " + savedPath;
+            } else {
+                m_exportStatus = "Failed to save session CSV.";
+            }
+        }
     }
 }
 
