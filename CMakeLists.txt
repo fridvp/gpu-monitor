@@ -68,6 +68,9 @@ add_executable(${PROJECT_NAME}
     src/main.cpp
     src/DynamicLibrary.cpp
     src/NvidiaMonitor.cpp
+    src/AmdMonitor.cpp
+    src/IntelMonitor.cpp
+    src/GpuMonitorFactory.cpp
     src/TelemetryCollector.cpp
     src/ProcessProfiler.cpp
     src/MainWindow.cpp
@@ -79,6 +82,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )
+
+if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE dxgi)
+endif()
 
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4)

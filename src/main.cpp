@@ -8,8 +8,8 @@
 #include "implot.h"
 
 #include "AppConfig.h"
+#include "GpuMonitorFactory.h"
 #include "MainWindow.h"
-#include "NvidiaMonitor.h"
 #include "OverlayWindow.h"
 #include "ProcessProfiler.h"
 #include "TelemetryCollector.h"
@@ -67,9 +67,9 @@ int main() {
     ProcessProfiler profiler;
 
     TelemetryCollector collector(300);
-    auto nv = std::make_unique<NvidiaMonitor>(0);
-    if (nv->init()) {
-        collector.addMonitor(std::move(nv));
+    auto discoveredMonitors = GpuMonitorFactory::discoverMonitors();
+    for (auto& mon : discoveredMonitors) {
+        collector.addMonitor(std::move(mon));
     }
     collector.setProfiler(&profiler);
     collector.setPollingIntervalMs(config.pollingIntervalMs);
