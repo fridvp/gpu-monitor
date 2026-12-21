@@ -127,6 +127,7 @@ bool AmdMonitor::pollMetrics(GpuMetrics& out) {
 
     #ifdef __linux__
     uint64_t val = 0;
+    bool hasHwEnergy = false;
 
     if (readUint64File(m_devicePath + "/gpu_busy_percent", val)) {
         out.gpuUtilPercent = static_cast<float>(val);
@@ -157,14 +158,33 @@ bool AmdMonitor::pollMetrics(GpuMetrics& out) {
             if (readUint64File(m_hwmonPath + "/power1_cap", val)) {
                 out.powerLimitW = static_cast<float>(val) / 1000000.0f;
             }
-            // Frequency is reported in Hz
+            // Hardware energy counter in microjoules (if exposed by driver)
+            if (readUint64File(m_hwmonPath + "/energy1_input", val)) {
+                out.totalEnergyJ = static_cast<double>(val) / 1000000.0;
+                hasHwEnergy = true;
+            }
+            // Frequencies are reported in Hz (freq1 = SCLK / core, freq2 = MCLK / memory)
             if (readUint64File(m_hwmonPath + "/freq1_input", val)) {
                 out.coreClockMHz = static_cast<uint32_t>(val / 1000000);
+            }
+            if (readUint64File(m_hwmonPath + "/freq2_input", val)) {
+                out.memClockMHz = static_cast<uint32_t>(val / 1000000);
             }
             if (readUint64File(m_hwmonPath + "/fan1_input", val)) {
                 out.fanSpeedRPM = static_cast<uint32_t>(val);
             }
     }
+
+    // Fallback: software energy integration (E += P * dt) if no hardware counter is available
+    if (!hasHwEnergy) {
+        if (m_lastPollTsMs > 0 && out.timestampMs > m_lastPollTsMs && out.powerDrawW > 0.0f) {
+            const double dtSec = static_cast<double>(out.timestampMs - m_lastPollTsMs) / 1000.0;
+            m_integratedEnergyJ += static_cast<double>(out.powerDrawW) * dtSec;
+        }
+        out.totalEnergyJ = m_integratedEnergyJ;
+    }
+    m_lastPollTsMs = out.timestampMs;
+
     return true;
     #elif defined(_WIN32)
     using Microsoft::WRL::ComPtr;

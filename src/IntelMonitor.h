@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,10 @@ private:
     unsigned int m_deviceIndex = 0;
     bool m_initialized = false;
     GpuDeviceInfo m_deviceInfo;
+
+    // Software energy integration fallback (when no hardware energy counter is exposed)
+    uint64_t m_lastPollTsMs = 0;
+    double m_integratedEnergyJ = 0.0;
 
     #ifdef __linux__
     std::string m_cardPath;

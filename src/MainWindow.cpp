@@ -245,13 +245,28 @@ void MainWindow::renderLiveSummary(const GpuMetrics& latest) {
         ImGui::Text("Fan: %u%%", latest.fanSpeedRPM);
 
         ImGui::TableSetColumnIndex(2);
-        ImGui::Text("VRAM: %llu / %llu MB",
-                    static_cast<unsigned long long>(latest.vramUsedMB),
-                    static_cast<unsigned long long>(latest.vramTotalMB));
-        ImGui::Text("Clocks: %u / %u MHz", latest.coreClockMHz, latest.memClockMHz);
+        if (latest.vramTotalMB > 0) {
+            ImGui::Text("VRAM: %llu / %llu MB",
+                        static_cast<unsigned long long>(latest.vramUsedMB),
+                        static_cast<unsigned long long>(latest.vramTotalMB));
+        } else {
+            ImGui::Text("VRAM: N/A");
+        }
+
+        if (latest.memClockMHz > 0) {
+            ImGui::Text("Clocks: %u / %u MHz", latest.coreClockMHz, latest.memClockMHz);
+        } else if (latest.coreClockMHz > 0) {
+            ImGui::Text("Core Clock: %u MHz", latest.coreClockMHz);
+        } else {
+            ImGui::Text("Clocks: N/A");
+        }
 
         ImGui::TableSetColumnIndex(3);
-        ImGui::Text("Power: %.1f / %.0f W", latest.powerDrawW, latest.powerLimitW);
+        if (latest.powerLimitW > 0.0f) {
+            ImGui::Text("Power: %.1f / %.0f W", latest.powerDrawW, latest.powerLimitW);
+        } else {
+            ImGui::Text("Power: %.1f W", latest.powerDrawW);
+        }
         ImGui::Text("Total Energy: %.1f J", latest.totalEnergyJ);
 
         ImGui::EndTable();

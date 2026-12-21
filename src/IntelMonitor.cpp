@@ -127,6 +127,7 @@ bool IntelMonitor::pollMetrics(GpuMetrics& out) {
 
     #ifdef __linux__
     uint64_t val = 0;
+    bool hasHwEnergy = false;
 
     // Intel i915 exposes current/actual GT frequency in MHz
     if (readUint64File(m_cardPath + "/gt_act_freq_mhz", val) ||
@@ -145,8 +146,20 @@ bool IntelMonitor::pollMetrics(GpuMetrics& out) {
                 // Hardware energy counter in microjoules (available on newer Intel drivers)
                 if (readUint64File(m_hwmonPath + "/energy1_input", val)) {
                     out.totalEnergyJ = static_cast<double>(val) / 1000000.0;
+                    hasHwEnergy = true;
                 }
         }
+
+        // Fallback: software energy integration (E += P * dt) if no hardware counter is available
+        if (!hasHwEnergy) {
+            if (m_lastPollTsMs > 0 && out.timestampMs > m_lastPollTsMs && out.powerDrawW > 0.0f) {
+                const double dtSec = static_cast<double>(out.timestampMs - m_lastPollTsMs) / 1000.0;
+                m_integratedEnergyJ += static_cast<double>(out.powerDrawW) * dtSec;
+            }
+            out.totalEnergyJ = m_integratedEnergyJ;
+        }
+        m_lastPollTsMs = out.timestampMs;
+
         return true;
         #elif defined(_WIN32)
         using Microsoft::WRL::ComPtr;
